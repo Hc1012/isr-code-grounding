@@ -1,8 +1,14 @@
-# ISR sufficiency verification on code, from 0.5B to 7B
+# Can a verifier tell whether Python code supports its docstring?
 
-[ntkmirror](https://github.com/leochlon/ntkmirror)'s ISR verifier scores whether a claim is *fully supported* by a set of evidence spans: it verbalizes the spans and claim, scores the choice sequences `" YES"` and `" NO"` by teacher forcing, and reads q = P(YES). Its calibration and the underlying dispersion law ([arXiv:2509.11208](https://arxiv.org/abs/2509.11208), Chlon et al.) have been characterised on QA-style natural-language evidence. I tested whether the sufficiency signal transfers to **code**: the claim is a function's docstring, the evidence is the function's body with its own docstring stripped out, and the verifier has to decide whether the code supports the description. Same protocol, four model sizes — Qwen2.5-Instruct 0.5B, 1.5B, 3B, 7B.
+**Joseph Chames** · Code verification · Qwen2.5-Instruct
 
-Headline: it transfers, and it scales cleanly. A token-overlap baseline already reaches AUROC ~0.68–0.80; the 0.5B verifier is *worse* than that baseline; the signal crosses it at 1.5B and reaches 0.90 on the hardest negatives at 7B, confidence intervals disjoint. There is also a stranger second observation — where the groundedness signal physically *lives* changes with scale — which I've put in an open-questions section rather than the headline, because it is real but I can't fully pin it down.
+On the most similar distractors, the 7B verifier reached **0.90 AUROC** against **0.68** for token overlap. The 0.5B verifier scored **0.54**. Of the four sizes tested, 1.5B was the first to exceed the lexical baseline on all three tiers.
+
+[Comparison plot](code_isr_scale_curve.png) · [Scored subset](code_isr_sweep.jsonl) · [Analysis code](analyze.py)
+
+The claim is a docstring sentence. The evidence is a function body with its docstring removed. A competing example pairs the same sentence with a different function, ranging from an unrelated example to the nearest lexical match. All models saw the same 783 pairs.
+
+This experiment measures ranking on constructed pairs. [RepoVeritas](https://github.com/Hc1012/RepoVeritas) separately tests whether a model recognises that a claim cannot be decided from the visible evidence.
 
 ## Setup
 
@@ -32,7 +38,7 @@ Per-tier AUROC (`q_canon`, grounded vs. that tier), with bootstrap 95% CIs over 
 
 Three things stand out.
 
-**The verifier's value over a lexical heuristic is entirely a scale phenomenon.** Plain token overlap between claim and code already reaches 0.68–0.80; the 0.5B verifier sits *below* it on every tier (0.54 on T3 — worse than keyword-matching). The LLM signal overtakes the baseline at 1.5B and by 7B clears it decisively: on the hardest tier, 0.90 [0.87, 0.93] vs the baseline's 0.68 [0.63, 0.73], confidence intervals disjoint. The result isn't "an LLM verifier works on code" — it's that the verifier *earns its keep* over a lexical baseline only above ~1.5B.
+On the hardest tier, the 7B interval was [0.87, 0.93] against [0.63, 0.73] for token overlap. A higher AUROC measures how well scores rank two groups. It does not establish that the verifier's stated probabilities are calibrated.
 
 **The difficulty ordering is clean and stable.** T1 > T2 > T3 at every scale: random functions are trivial, same-repo functions a little harder, and the BM25 same-topic negatives are the genuinely hard case. T3 is where the headroom is, and where the verifier is doing semantic work rather than topic-matching.
 
